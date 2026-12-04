@@ -290,10 +290,13 @@ function renderAll() {
   });
 }
 
+/* Static hosts (GitHub Pages, file://) have no /boot-status backend: go straight to preview mode instead of a failing request. */
+const KIRO_STATIC_HOST = /\.github\.io$/i.test(location.hostname) || location.protocol === 'file:';
 async function probeBootStatus() {
   const badge = document.getElementById('probeBadge');
   try {
-    const res = await fetch('/boot-status', { cache: 'no-store' });
+    if (KIRO_STATIC_HOST) throw new Error('static host');
+    const res = await fetch('../boot-status', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const vals = Object.values(data.services || {});

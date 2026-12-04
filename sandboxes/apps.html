@@ -268,7 +268,7 @@ function buildSteps(app) {
   }
   if (app.runtime === 'webvm') {
     base.push('[webvm] Allocating Linux microVM (Firecracker)');
-    base.push('[webvm] Booting Alpine 3.19 — 128 MB RAM');
+    base.push('[webvm] Booting Buildroot Linux — 128 MB RAM');
     base.push('[webvm] Network bridge: loopback + NAT ready');
   }
   base.push(`[deploy] Serving at ${app.url}`);
@@ -285,8 +285,8 @@ function makeBlobUrl(app) {
 function buildPreviewHtml(app) {
   if (app.runtime === 'webvm') {
     // Real in-browser x86 Linux via v86 WASM emulator (copy/v86).
-    // Boots Alpine Linux 3.19 entirely in the browser — no server, no Firecracker.
-    // BIOS + Alpine bzImage served from jslinux.com CDN (same images the original v86 demo uses).
+    // Boots a Buildroot Linux kernel (copy.sh demo image) entirely in the browser — no server, no Firecracker.
+    // v86 engine from the pinned npm release via jsDelivr; BIOS from the copy/v86 repo; kernel image from i.copy.sh (the v86 demo host).
     return `<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8">
@@ -304,39 +304,36 @@ function buildPreviewHtml(app) {
 <body>
 <div id="header">
   🐧 <strong>${esc(app.name)}</strong>
-  <span style="color:#555">· Alpine Linux 3.19 · x86 via v86 WASM</span>
+  <span style="color:#555">· Buildroot Linux · x86 via v86 WASM</span>
   <span id="status" style="color:#f9e2af">⏳ loading emulator…</span>
 </div>
 <div id="screen"><canvas id="c" width="720" height="400"></canvas></div>
-<div id="log" id="boot-log">Fetching v86 engine…</div>
+<div id="log">Fetching v86 engine…</div>
 
 <script>
 const log = document.getElementById('log');
 const status = document.getElementById('status');
 function addLog(msg) {
-  log.textContent += msg + '\n';
+  log.textContent += msg + '\\n';
   log.scrollTop = log.scrollHeight;
 }
 
 // Load v86 from CDN
 const script = document.createElement('script');
-script.src = 'https://cdn.jsdelivr.net/npm/v86@0.9.0/build/libv86.js';
+script.src = 'https://cdn.jsdelivr.net/npm/v86@0.5.494/build/libv86.js';
 script.onload = () => {
-  addLog('v86 engine loaded. Booting Alpine Linux…');
+  addLog('v86 engine loaded. Booting Linux…');
   status.textContent = '⚙ booting…';
 
   const emulator = new V86({
-    wasm_path:        'https://cdn.jsdelivr.net/npm/v86@0.9.0/build/v86.wasm',
+    wasm_path:        'https://cdn.jsdelivr.net/npm/v86@0.5.494/build/v86.wasm',
     memory_size:      128 * 1024 * 1024,   // 128 MB
     vga_memory_size:  2  * 1024 * 1024,
     screen_container: document.getElementById('screen'),
-    bios:    { url: 'https://cdn.jsdelivr.net/npm/v86@0.9.0/bios/seabios.bin' },
-    vga_bios:{ url: 'https://cdn.jsdelivr.net/npm/v86@0.9.0/bios/vgabios.bin' },
-    bzimage: { url: 'https://cdn.jsdelivr.net/npm/v86@0.9.0/images/buildroot-bzimage.bin' },
-    filesystem: {
-      baseurl: 'https://cdn.jsdelivr.net/npm/v86@0.9.0/images/alpine-rootfs-flat/',
-      basefs:  'https://cdn.jsdelivr.net/npm/v86@0.9.0/images/alpine-rootfs.json',
-    },
+    bios:    { url: 'https://cdn.jsdelivr.net/gh/copy/v86@master/bios/seabios.bin' },
+    vga_bios:{ url: 'https://cdn.jsdelivr.net/gh/copy/v86@master/bios/vgabios.bin' },
+    bzimage: { url: 'https://i.copy.sh/buildroot-bzimage68.bin' },
+    cmdline: 'tsc=reliable mitigations=off random.trust_cpu=on',
     network_relay_url: 'wss://relay.widgetry.org/',
     autostart: true,
     uart0: true,
@@ -344,11 +341,21 @@ script.onload = () => {
 
   emulator.add_listener('emulator-ready', () => {
     status.textContent = '🐧 running';
-    addLog('Alpine Linux boot sequence started. Type into the terminal above.');
+    addLog('Linux boot sequence started. Type into the terminal above.');
   });
   emulator.add_listener('download-progress', (e) => {
     if (e.file_name) addLog('↓ ' + e.file_name + ' ' + Math.round((e.loaded/e.total)*100) + '%');
   });
+  emulator.add_listener('download-error', (e) => {
+    status.textContent = '✗ image blocked';
+    addLog('Could not download ' + (e && e.file_name ? e.file_name : 'a Linux image') + '. The image host (i.copy.sh) does not send CORS headers for this origin; self-host buildroot-bzimage68.bin next to the app and point bzimage.url at it.');
+  });
+  setTimeout(() => {
+    if (status.textContent.indexOf('running') === -1) {
+      status.textContent = '⚠ still loading';
+      addLog('Still waiting for the Linux image. If this persists the image host may be blocking cross-origin downloads; self-host buildroot-bzimage68.bin and point bzimage.url at it.');
+    }
+  }, 45000);
   emulator.add_listener('emulator-stopped', () => { status.textContent = '■ stopped'; });
 };
 script.onerror = () => {
@@ -358,7 +365,7 @@ script.onerror = () => {
     '<div style="color:#f38ba8;padding:20px;text-align:center">v86 CDN unreachable.<br>Connect to the internet and reload.</div>';
 };
 document.head.appendChild(script);
-</script>
+<\/script>
 </body></html>`;
   }
   if (app.runtime === 'node' || app.runtime === 'webgpu') {

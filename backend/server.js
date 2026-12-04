@@ -32,7 +32,9 @@ const MIME = {
   '.wasm': 'application/wasm',
 };
 
-const PUBLIC_FILES = new Set(['/index.html', '/index-v1.6.html', '/README.md']);
+/* backend/receipt.js and backend/swarm.js are dual-mode (Node + browser) modules that the
+ * sandboxes load via <script>; they hold no secrets, so only these two backend files are public. */
+const PUBLIC_FILES = new Set(['/index.html', '/index-v1.6.html', '/README.md', '/backend/receipt.js', '/backend/swarm.js']);
 const PUBLIC_DIRS = ['/assets/', '/sandboxes/', '/workers/', '/dist/'];
 
 function timingSafeMatch(provided, expected) {
@@ -176,7 +178,9 @@ const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   const origin = req.headers.origin;
   if (origin) {
-    if (!isAllowedOrigin(origin, req.headers.host)) {
+    /* Sandboxed iframes (opaque origin, sent as "null") may read the redacted, unauthenticated GET /boot-status only. */
+    const nullOriginBootProbe = origin === 'null' && url === '/boot-status' && req.method === 'GET';
+    if (!nullOriginBootProbe && !isAllowedOrigin(origin, req.headers.host)) {
       res.writeHead(403, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ ok: false, error: 'origin not allowed' }));
       return;

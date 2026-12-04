@@ -347,7 +347,8 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 async function fetchBootStatus() {
   /* When served at /sandboxes/kiro-boot.html, /boot-status is at ../boot-status.
    * When served at / (root), it's at /boot-status. */
-  const url = (window.location.pathname.includes('/sandboxes/')) ? '../boot-status' : '/boot-status';
+  const url = (window.location.pathname.includes('/sandboxes/')) ? '../boot-status' : 'boot-status';
+  if (/\.github\.io$/i.test(location.hostname) || location.protocol === 'file:') return null; /* static host: no backend */
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), 2500);
   try {

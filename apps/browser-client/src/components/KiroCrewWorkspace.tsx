@@ -98,7 +98,7 @@ export default function App(){
   const [allowTool,setAllowTool]=useState(false);
   const [openFiles,setOpenFiles]=useState<string[]>(['/workspace/src/index.ts']);
   const [activePath,setActivePath]=useState('/workspace/src/index.ts');
-  const [draft,setDraft]=useState(SEED_FILES[0].content);
+  const [draft,setDraft]=useState(SEED_FILES[0]!.content);
   const [dirty,setDirty]=useState(false);
   const [pending,setPending]=useState<Pending|null>(null);
   const [strictInput,setStrictInput]=useState('');
@@ -110,7 +110,7 @@ export default function App(){
   const [spawnName,setSpawnName]=useState('CodeAgent-01');
   const [spawnPersona,setSpawnPersona]=useState('coder');
   const [spawnWs,setSpawnWs]=useState('/workspace/src');
-  const [spawnPrompt,setSpawnPrompt]=useState(PERSONALITIES[1].prompt);
+  const [spawnPrompt,setSpawnPrompt]=useState(PERSONALITIES[1]!.prompt);
   const [consoleOut,setConsoleOut]=useState<Array<{kind:string;text:string}>>([]);
   const [lastRun,setLastRun]=useState<string>('Never');
   const [testHash,setTestHash]=useState('—');
@@ -187,17 +187,17 @@ export default function App(){
     return apiCall("records.create",{collection, value, idempotency_key:key});
   }
   async function mintReceipt(action:string, diffText:string, testText:string){
-    const prevHash = receipts.length? receipts[receipts.length-1].hash : '0'.repeat(64);
+    const prevHash = receipts.length? receipts[receipts.length-1]!.hash : '0'.repeat(64);
     const diffHash = await sha256Hex(diffText||'');
     const th = await sha256Hex(testText||'');
     const timestamp = new Date().toISOString();
     const hash = await sha256Hex(`${prevHash}|${action}|${diffHash}|${th}|${timestamp}`);
     const value = {action, prevHash, hash, timestamp, diffHash, testHash:th};
-    if(!apiAvailable) { setReceipts(prev=>[...prev,{id:`local-${Date.now()}`,...value}]); return {hash,...value}; }
+    if(!apiAvailable) { setReceipts(prev=>[...prev,{id:`local-${Date.now()}`,...value}]); return {...value}; }
     try{
       const rec = await createRow("kiro-receipts", value, `receipt-${Date.now()}-${Math.random().toString(36).slice(2)}`);
       await reloadRecords();
-      return {hash,...value, id:rec?.id};
+      return {...value, id:rec?.id};
     }catch(e){ throw e; }
   }
   async function saveFileRecord(path:string, content:string){
@@ -265,7 +265,7 @@ export default function App(){
         let saved=0; let error:string|null=null;
         const rows = PERSONALITIES.map((per,i)=>{ return {name:`${per.name}-01`, did:`did:kiro:${'0'.repeat(16)}`, workspace:per.workspace, skills:per.skills, prompt:per.prompt, status:'Running', personaId:per.id}; });
         // compute real DIDs
-        for(let i=0;i<rows.length;i++){ rows[i].did = `did:kiro:${(await sha256Hex(`${rows[i].name}|swarm|${i}`)).slice(0,16)}`; }
+        for(let i=0;i<rows.length;i++){ rows[i]!.did = `did:kiro:${(await sha256Hex(`${rows[i]!.name}|swarm|${i}`)).slice(0,16)}`; }
         setBusy(true);
         try{ for(const row of rows){ if(apiAvailable) await createRow("kiro-agents", row, `swarm-${row.name}-${Date.now()}`); else setAgents(prev=>[...prev,{id:`local-${Date.now()}-${row.name}`,...row}]); saved+=1; } }catch(e){ error=e instanceof Error?e.message:String(e); }
         try{ await reloadRecords(); }catch(e){ /* keep */ }
@@ -376,7 +376,7 @@ export default function App(){
     if(next==='code') diffText+=`\n\n+ export function crewTask(input) { return "Crew handled: " + input; }`;
     if(mode==='Spec' && next!=='recon') diffText+=`\n\nEARS: WHEN user dispatches prompt THEN agent SHALL follow mode ${mode}.`;
     if(mode==='Strict') diffText+=`\n\n[Strict] Full diff + security scan required. Type APPROVE to confirm.`;
-    requestApproval({title:`PIPELINE · ${titles[next]}`, agent:agentsMap[next], capability:caps[next], target:targets[next], diff:diffText, kind:'pipeline-step', payload:{step:next, ctx:nextCtx}});
+    requestApproval({title:`PIPELINE · ${titles[next]}`, agent:agentsMap[next]!, capability:caps[next]!, target:targets[next]!, diff:diffText, kind:'pipeline-step', payload:{step:next, ctx:nextCtx}});
   }
 
   function startPipeline(){
@@ -395,7 +395,7 @@ export default function App(){
   function runSingleAgentTask(agent:AgentRec){
     const persona = PERSONALITIES.find(p=>p.id===agent.personaId) || PERSONALITIES[0];
     const stepMap:Record<string,string>={recon:'recon',spec:'spec',coder:'code',security:'security',verifier:'verifier',receipt:'receipt'};
-    const step = stepMap[persona.id]||'recon';
+    const step = stepMap[persona!.id]||'recon';
     if(step==='receipt'){ (async()=>{ const rec=await mintReceipt(`agent.exec:${agent.name}`, agent.workspace, testHash); addChat(agent.name, `Completed scoped pass.\nReceipt: ${rec.hash.slice(0,24)}...`); })(); return; }
     if(step==='verifier'){ requestApproval({title:'VERIFIER · Sandbox run', agent:agent.name, capability:'sandbox-exec', target:'/workspace/tests/index.test.ts', diff:'Run current file + tests in isolated sandbox (allow-scripts only).', kind:'sandbox-exec', payload:{}}); return; }
     if(step==='security'){ const findings=scanSecurity(files.map(f=>f.content).join('\n')); addChat('SECURITY', findings.length?`FAIL: ${findings.join('; ')}`:'PASS — no secrets / injection found.'); return; }
@@ -434,7 +434,7 @@ export default function App(){
         for(const a of all.agents) await apiCall("records.delete",{collection:"kiro-agents", id:a.id});
         let saved=0; for(const row of SEED_FILES){ await apiCall("records.create",{collection:"kiro-files", value:{path:row.path, content:row.content, updatedAt:new Date().toISOString()}, idempotency_key:`reset-${row.path}-${Date.now()}`}); saved++; }
         await reloadRecords();
-        setBranch('main'); setBranches(['main']); setDraft(SEED_FILES[0].content); setDirty(false);
+        setBranch('main'); setBranches(['main']); setDraft(SEED_FILES[0]!.content); setDirty(false);
         showToast(`Workspace reset — ${saved} seed files restored`);
       } else {
         setFiles(SEED_FILES.map((s,i)=>({id:`local-${i}`,path:s.path,content:s.content,updatedAt:new Date().toISOString()}))); setReceipts([]); setCommits([]); setAgents([]); showToast('Workspace reset (in-memory)');
@@ -449,7 +449,7 @@ export default function App(){
     visibleFiles.forEach(f=>{ const parts=f.path.split('/'); const folder = parts.slice(0,3).join('/')||'/'; if(!g[folder]) g[folder]=[]; g[folder].push(f); });
     return g;
   },[visibleFiles]);
-  const branchDiff = commits.length? `Branch ${branch} vs main — last commit: ${commits[commits.length-1].message}` : `Branch ${branch} vs main — no commits yet. Pipeline creates crew/<task-id> and merge seals it with a receipt.`;
+  const branchDiff = commits.length? `Branch ${branch} vs main — last commit: ${commits[commits.length-1]!.message}` : `Branch ${branch} vs main — no commits yet. Pipeline creates crew/<task-id> and merge seals it with a receipt.`;
   const runningCount = agents.filter(a=>a.status==='Running' && !hardPaused).length;
 
   return (
@@ -657,13 +657,13 @@ export default function App(){
             <p className="mono text-[10px] mt-2" style={{color:'var(--muted)'}}>Needs tools/kiro-bridge.mjs running locally (or runs in-browser Kiro Crew)</p>
           </div>
 
-          <button className="btn w-full" onClick={()=>{ setShowLedger(true); }}><ReceiptIcon size={12}/> Receipt Ledger — #{receipts.length} {receipts.length?`· ${receipts[receipts.length-1].hash.slice(0,14)}…`:''}</button>
+          <button className="btn w-full" onClick={()=>{ setShowLedger(true); }}><ReceiptIcon size={12}/> Receipt Ledger — #{receipts.length} {receipts.length?`· ${receipts[receipts.length-1]!.hash.slice(0,14)}…`:''}</button>
         </aside>
       </div>
 
       <footer className="flex items-center justify-between gap-2 px-3 py-1 mono text-[11px] flex-wrap" style={{background:'var(--panel-2)', borderTop:'1px solid var(--border)', color:'var(--muted)'}}>
         <span className="wrap-anywhere">Kiro Crew · Branch {branch} · {files.length} files · Bridge {bridgeStatus}</span>
-        <button className="wrap-anywhere" style={{color:'var(--green)'}} onClick={()=>setShowLedger(true)}>Receipt: {receipts.length?`#${receipts.length}: ${receipts[receipts.length-1].hash.slice(0,14)}…`:'GENESIS'}</button>
+        <button className="wrap-anywhere" style={{color:'var(--green)'}} onClick={()=>setShowLedger(true)}>Receipt: {receipts.length?`#${receipts.length}: ${receipts[receipts.length-1]!.hash.slice(0,14)}…`:'GENESIS'}</button>
       </footer>
 
       {/* Spawn modal */}

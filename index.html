@@ -251,7 +251,7 @@ html, body {
   gap: 14px;
   padding: 0 14px;
   font-size: 11px;
-  color: var(--over);
+  color: var(--dim);
 }
 .statusbar a { color: var(--mauve); text-decoration: none; }
 .statusbar a:hover { text-decoration: underline; }
@@ -273,7 +273,7 @@ html, body {
     <button class="nav-btn" data-view="shipos">🛡 Kiro Gate</button>
     <button class="nav-btn" data-view="ledger">🧾 Evidence</button>
     <button class="nav-btn" data-view="desktop">🏔 Desktop</button>
-    <select id="moreSandboxes" class="nav-select" title="All 27 Hardened Sandboxes">
+    <select id="moreSandboxes" class="nav-select" title="All 27 Hardened Sandboxes" aria-label="Open one of the 27 hardened sandboxes">
       <option value="">All 27 Sandboxes ▾</option>
       <option value="ecosystem">KIRO OS Ecosystem (ecosystem.html)</option>
       <option value="workspace">KIRO OS v3 Workspace (workspace.html)</option>
@@ -480,6 +480,8 @@ function renderLandingCards() {
   });
 }
 
+/* Static hosts (GitHub Pages, file://) have no /boot-status backend: go straight to preview mode instead of a failing request. */
+const KIRO_STATIC_HOST = /\.github\.io$/i.test(location.hostname) || location.protocol === 'file:';
 async function runBootProbes() {
   const grid = document.getElementById('probeGrid');
   const heroBadge = document.getElementById('heroBootBadge');
@@ -489,7 +491,8 @@ async function runBootProbes() {
   let services = {};
   let live = false;
   try {
-    const res = await fetch('/boot-status', { cache: 'no-store' });
+    if (KIRO_STATIC_HOST) throw new Error('static host');
+    const res = await fetch('boot-status', { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     services = data.services || {};

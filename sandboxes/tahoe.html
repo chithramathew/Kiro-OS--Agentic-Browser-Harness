@@ -163,6 +163,7 @@
   const R = window.KIRO_RECEIPT;
   const N = window.KIRO_NATIVE;
   const K = window.KIROGIT;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   K.ensureSeed();
   if (!N.did.current()) N.did.create({ seed: 'kiro-tahoe-seed' });
   if (!N.wallet.current()) N.wallet.create({ seed: 'kiro-tahoe-wallet', startBalance: 1000000 });
@@ -256,7 +257,7 @@
     div.setAttribute('data-cat', app.cat);
     div.setAttribute('data-id', app.id);
     div.textContent = app.glyph;
-    div.title = esc(app.name);
+    div.title = app.name;
     div.onclick = () => openApp(app);
     return div;
   }
@@ -374,7 +375,7 @@
         break;
       }
       case 'v86': case 'wasm': case 'syscalls': case 'gpu': {
-        body.innerHTML = '<h3>' + esc(app.name) + '</h3><p style="color:#bbb">This surface is the v86 Alpine Linux sandbox. Open it from the top-bar launcher for the full boot log and shell prompt.</p><pre>$ uname -a\nLinux kiro-v86 6.6.21-kiro #1 SMP x86_64 WASM GNU/Linux</pre>';
+        body.innerHTML = '<h3>' + esc(app.name) + '</h3><p style="color:#bbb">This surface is the v86 Linux sandbox. Open it from the top-bar launcher for the full boot log and shell prompt.</p><pre>$ uname -a\nLinux kiro-v86 6.6.21-kiro #1 SMP x86_64 WASM GNU/Linux</pre>';
         break;
       }
       case 'shipos': case 'gatekeep': case 'architect': case 'builder': case 'verify': case 'security': case 'crew': case 'writer': {
