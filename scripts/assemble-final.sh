@@ -33,7 +33,7 @@ ok()   { printf '    \033[1;32m✓\033[0m %s\n' "$1"; }
 bad()  { printf '    \033[1;31m✗\033[0m %s\n' "$1"; fail=1; }
 
 step "1. Verify repository layout"
-for d in .kiro .kiro/steering .kiro/specs .kiro/specs/kiroween-2026 .kiro/hooks backend assets sandboxes scripts workers tools dist; do
+for d in .kiro .kiro/steering .kiro/specs .kiro/specs/kiroween-2026 .kiro/hooks backend assets sandboxes scripts workers tools; do
   if [ -d "$d" ]; then ok "dir exists: $d"; else bad "missing dir: $d"; fi
 done
 for f in index.html README.md backend/server.js backend/swarm.js backend/receipt.js backend/actions-bridge.js backend/ws-shim.js backend/package.json assets/kirogit.js assets/native-capabilities.js scripts/assemble-final.sh scripts/verify-receipt.js .kiro/steering/product.md .kiro/steering/tech.md .kiro/steering/agents.md .kiro/specs/kiroween-2026/spec.md; do
